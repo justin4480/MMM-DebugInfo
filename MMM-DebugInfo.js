@@ -216,6 +216,7 @@ Module.register('MMM-DebugInfo', {
         ['Server', location.host],
         ['Ping', this.ping === null ? dash : `${this.ping} ms`],
         ['Status', navigator.onLine ? 'Online' : 'Offline'],
+        ['Intercom links', this.intercomLinks()],
       ] },
       { title: 'Server', icon: 'server', rows: [
         ['Host', v(srv.hostname)],
@@ -226,6 +227,17 @@ Module.register('MMM-DebugInfo', {
         ['Load', v(srv.load)],
       ] },
     ];
+  },
+
+  // MMM-Intercom's link check: can this tablet open a direct connection (the call path) to each room?
+  intercomLinks() {
+    const ic = MM.getModules().find((m) => m.name === 'MMM-Intercom');
+    const reach = ic && ic.reach ? Object.entries(ic.reach) : [];
+    if (!reach.length) return 'Not checked yet';
+    const name = (id) => (ic.rooms && ic.rooms[id] && ic.rooms[id].name) || id;
+    const bad = reach.filter(([, r]) => !r.ok).map(([id]) => name(id));
+    const ago = this.duration(Date.now() - Math.max(...reach.map(([, r]) => r.at)));
+    return bad.length ? `✗ ${bad.join(', ')} · ${ago} ago` : `All ${reach.length} OK · ${ago} ago`;
   },
 
   // ===== Mic & camera: shows what the intercom is capturing. Never opens the mic or camera
