@@ -3,8 +3,10 @@ const path = require('path');
 const NodeHelper = require('node_helper');
 
 module.exports = NodeHelper.create({
-  socketNotificationReceived(notification) {
-    if (notification === 'GET_CONFIG_FILE') {
+  socketNotificationReceived(notification, payload) {
+    if (notification === 'HITTEST') {
+      console.log(`[MMM-DebugInfo] hit test (${payload.viewport}):\n  ${payload.lines.join('\n  ')}`);
+    } else if (notification === 'GET_CONFIG_FILE') {
       const configFile = global.configuration_file || 'config/config.js';
       this.sendSocketNotification('CONFIG_FILE', path.basename(configFile));
     } else if (notification === 'GET_SERVER_INFO') {

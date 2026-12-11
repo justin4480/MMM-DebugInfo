@@ -1,6 +1,6 @@
 /* MMM-DebugInfo
  *
- * mode "debug" (default): tapping the STATUS pill in the bottom row (drawn by MMM-Intercom,
+ * mode "debug" (default): tapping the DEBUG pill in the bottom row (drawn by MMM-Intercom,
  * with its mic / camera / bug badges) toggles a landscape frosted card (same style as MMM-AlarmKeypad) with live
  * diagnostics for this display: room, config, tablet (via Fully's JS interface), network
  * and the MagicMirror server. Nothing is shown on the mirror until the badge is tapped.
@@ -229,7 +229,7 @@ Module.register('MMM-DebugInfo', {
     ];
   },
 
-  // MMM-Intercom's link check: can this tablet open a direct connection (the call path) to each room?
+  // MMM-Intercom's link check: can this tablet connect to each room (directly, or via the relay)?
   intercomLinks() {
     const ic = MM.getModules().find((m) => m.name === 'MMM-Intercom');
     const reach = ic && ic.reach ? Object.entries(ic.reach) : [];
@@ -237,7 +237,9 @@ Module.register('MMM-DebugInfo', {
     const name = (id) => (ic.rooms && ic.rooms[id] && ic.rooms[id].name) || id;
     const bad = reach.filter(([, r]) => !r.ok).map(([id]) => name(id));
     const ago = this.duration(Date.now() - Math.max(...reach.map(([, r]) => r.at)));
-    return bad.length ? `✗ ${bad.join(', ')} · ${ago} ago` : `All ${reach.length} OK · ${ago} ago`;
+    const relayed = reach.filter(([, r]) => r.ok && r.via === 'relay').length;
+    const via = relayed ? ` (${relayed === reach.length ? 'all' : relayed} via relay)` : '';
+    return bad.length ? `✗ ${bad.join(', ')} · ${ago} ago` : `All ${reach.length} OK${via} · ${ago} ago`;
   },
 
   // ===== Mic & camera: shows what the intercom is capturing. Never opens the mic or camera
@@ -371,8 +373,23 @@ Module.register('MMM-DebugInfo', {
     if (this.camVideo) this.camVideo.srcObject = null;
   },
 
+  intercom() {
+    return MM.getModules().find((m) => m.name === 'MMM-Intercom') || null;
+  },
+
+  // Shown only when the intercom has a relay to route through.
+  renderRoute() {
+    if (!this.routeBox) return;
+    const ic = this.intercom();
+    const has = !!(ic && ic.setRoutePolicy && ic.iceServers && ic.iceServers.length);
+    this.routeBox.classList.toggle('hidden', !has);
+    if (!has) return;
+    this.routeBox.querySelectorAll('button').forEach((b) => b.classList.toggle('sel', b.dataset.route === ic.routePolicy));
+  },
+
   renderData() {
     this.renderPrivacy();
+    this.renderRoute();
     if (!this.body || !this.visible) return;
     const data = this.sections();
     if (!this.cells) {
@@ -426,6 +443,13 @@ Module.register('MMM-DebugInfo', {
               <div class="dbg-title">Debug</div>
               <div class="dbg-subtitle"></div>
             </div>
+            <div class="dbg-route hidden">
+              <span class="dbg-route-label">Intercom route</span>
+              <div class="dbg-seg">
+                <button data-route="auto">Auto</button>
+                <button data-route="relay">Always relay</button>
+              </div>
+            </div>
           </div>
           <button class="dbg-close" aria-label="Close"><i class="fa-solid fa-xmark"></i></button>
           <div class="dbg-body"></div>
@@ -461,8 +485,15 @@ Module.register('MMM-DebugInfo', {
     this.spkVal = root.querySelector('.dbg-spk-val');
     this.volSlider = root.querySelector('.dbg-vol');
     this.bindVolume();
+    // Intercom route: Auto (direct, relay only if needed) / Always relay. Lives in MMM-Intercom.
+    this.routeBox = root.querySelector('.dbg-route');
+    this.routeBox.querySelectorAll('button').forEach((b) => b.addEventListener('click', () => {
+      const ic = this.intercom();
+      if (ic && ic.setRoutePolicy) ic.setRoutePolicy(b.dataset.route);
+      this.renderRoute();
+    }));
 
-    // The intercom's STATUS pill (.ic-indicators) opens the card; delegated, so it survives re-renders.
+    // The intercom's DEBUG pill (.ic-indicators) opens the card; delegated, so it survives re-renders.
     document.addEventListener('click', (e) => {
       if (e.target.closest && e.target.closest('.ic-indicators')) (this.visible ? this.close() : this.open());
     });
@@ -482,6 +513,44 @@ Module.register('MMM-DebugInfo', {
     if (notification === 'DOM_OBJECTS_CREATED' && this.config.mode !== 'connectivity-warning' && location.hash === '#debug') {
       setTimeout(() => this.open(), 3000);
     }
+    // #hittest: report every tappable control's size and how much of it actually takes taps.
+    if (notification === 'DOM_OBJECTS_CREATED' && this.config.mode !== 'connectivity-warning' && location.hash === '#hittest') {
+      setTimeout(() => this.hitTest(), 8000);
+    }
+  },
+
+  // Tappable = cursor:pointer (outermost one). Samples a 7x7 grid over each with elementFromPoint;
+  // a point counts if the topmost element there is the control or inside it.
+  hitTest() {
+    const visible = (el) => {
+      const r = el.getBoundingClientRect();
+      if (r.width < 1 || r.height < 1 || r.bottom < 0 || r.right < 0 || r.top > innerHeight || r.left > innerWidth) return false;
+      for (let e = el; e; e = e.parentElement) {
+        const cs = getComputedStyle(e);
+        if (cs.display === 'none' || cs.visibility === 'hidden' || Number(cs.opacity) === 0) return false;
+      }
+      return true;
+    };
+    const ptr = (el) => getComputedStyle(el).cursor === 'pointer';
+    const all = [...document.querySelectorAll('body *')].filter((el) => ptr(el) && !(el.parentElement && ptr(el.parentElement)) && visible(el));
+    const name = (el) => `${el.className && el.className.baseVal === undefined ? '.' + String(el.className).trim().split(/\s+/).slice(0, 2).join('.') : el.tagName}` +
+      ` "${(el.innerText || el.getAttribute('aria-label') || '').trim().replace(/\s+/g, ' ').slice(0, 24)}"`;
+    const lines = all.map((el) => {
+      const r = el.getBoundingClientRect();
+      let hit = 0, n = 0;
+      const blockers = new Set();
+      for (let i = 0; i < 7; i++) for (let j = 0; j < 7; j++) {
+        const x = r.left + (r.width * (i + 0.5)) / 7, y = r.top + (r.height * (j + 0.5)) / 7;
+        if (x < 0 || y < 0 || x >= innerWidth || y >= innerHeight) continue;
+        n++;
+        const top = document.elementFromPoint(x, y);
+        if (top && (el === top || el.contains(top))) hit++;
+        else if (top) blockers.add(name(top));
+      }
+      const pct = n ? Math.round((100 * hit) / n) : 0;
+      return `${pct}% ${Math.round(r.width)}x${Math.round(r.height)} @${Math.round(r.left)},${Math.round(r.top)} ${name(el)}${blockers.size ? ' blocked by ' + [...blockers].join(' | ') : ''}`;
+    });
+    this.sendSocketNotification('HITTEST', { viewport: `${innerWidth}x${innerHeight} dpr ${devicePixelRatio}`, lines });
   },
 
   // Placed in a normal region (old configs): keep the original one-line footer.
