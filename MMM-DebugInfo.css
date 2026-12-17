@@ -31,10 +31,12 @@
   opacity: 0;
   visibility: hidden;
   pointer-events: none;
-  transition: opacity 0.3s ease, visibility 0.3s ease;
+  transition: opacity 0.12s ease, visibility 0.12s ease;
 }
 
+/* Opens at once (a fade or a zoom reads as lag on the tablets); only closing fades */
 .dbg-overlay.visible {
+  transition: none;
   opacity: 1;
   visibility: visible;
   pointer-events: auto;
@@ -52,13 +54,7 @@
   backdrop-filter: blur(24px) saturate(1.5);
   border: 0.5px solid rgba(255, 255, 255, 0.14);
   box-shadow: 0 24px 70px rgba(0, 0, 0, 0.55), inset 0 0.5px 0 rgba(255, 255, 255, 0.14);
-  transform: scale(0.94) translateY(6px);
-  transition: transform 0.32s cubic-bezier(0.22, 1, 0.36, 1);
   font-variant-numeric: tabular-nums;
-}
-
-.dbg-overlay.visible .dbg-card {
-  transform: scale(1) translateY(0);
 }
 
 .dbg-head {
@@ -169,12 +165,7 @@
   cursor: pointer;
   -webkit-tap-highlight-color: transparent;
   touch-action: manipulation;
-  transition: background 0.12s ease, transform 0.08s ease;
-}
-
-.dbg-close:active {
-  transform: scale(0.9);
-  background: rgba(255, 255, 255, 0.2);
+  transition: background 0.12s ease;
 }
 
 .dbg-body {
