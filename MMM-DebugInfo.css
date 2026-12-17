@@ -86,6 +86,7 @@
 
 .dbg-subtitle {
   margin-top: 3px;
+  white-space: nowrap;
   font-size: 0.7rem;
   color: rgba(255, 255, 255, 0.5);
   letter-spacing: 0.04em;
@@ -94,7 +95,6 @@
 /* Intercom route switch, in the header left of ✕. */
 .dbg-route {
   margin-left: auto;
-  margin-right: 46px;
   display: flex;
   align-items: center;
   gap: 10px;
@@ -102,6 +102,29 @@
 
 .dbg-route.hidden {
   display: none;
+}
+
+/* House health design tester (MMM-HACards): a round button, last in the header, left of ✕. */
+.dbg-lab {
+  flex: none;
+  margin-left: auto;
+  margin-right: 50px;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 0.5px solid rgba(255, 255, 255, 0.1);
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.07);
+  color: rgba(255, 255, 255, 0.8);
+  font-size: 0.8rem;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.dbg-route:not(.hidden) + .dbg-lab {
+  margin-left: 12px;
 }
 
 .dbg-route-label {

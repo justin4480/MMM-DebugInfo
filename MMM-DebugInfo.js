@@ -450,6 +450,7 @@ Module.register('MMM-DebugInfo', {
                 <button data-route="relay">Always relay</button>
               </div>
             </div>
+            <button class="dbg-lab" aria-label="House health design tester"><i class="fa-solid fa-swatchbook"></i></button>
           </div>
           <button class="dbg-close" aria-label="Close"><i class="fa-solid fa-xmark"></i></button>
           <div class="dbg-body"></div>
@@ -498,6 +499,8 @@ Module.register('MMM-DebugInfo', {
       if (e.target.closest && e.target.closest('.ic-indicators')) (this.visible ? this.close() : this.open());
     });
     root.querySelector('.dbg-close').addEventListener('click', () => this.close());
+    // MMM-HACards' House health with example rooms and controls for its design (changes stay on this tablet).
+    root.querySelector('.dbg-lab').addEventListener('click', () => { this.close(); this.sendNotification('HOUSE_HEALTH_LAB', {}); });
     // Tap outside the card closes; "click" so the tap can't fall through once hidden.
     this.overlay.addEventListener('click', (e) => {
       if (e.target === this.overlay) this.close();
